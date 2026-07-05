@@ -155,19 +155,19 @@ function Hero() {
           {[
             {
               text: "The app made my trip planning so easy! I loved how the AI suggested unique activities I would have never thought of.",
-              author: "– Akash Sharma.",
+              author: "– Mayank Chuadhary.",
             },
             {
               text: "Excellent platform with top-notch support. The real-time updates were a game-changer for my last vacation.",
-              author: "– Disha sher Singh.",
+              author: "– Mahesh Mali.",
             },
             {
               text: "I was able to find the perfect activities and make adjustments seamlessly, making my trip unforgettable.",
-              author: "– Abhishek kumar.",
+              author: "– Aman.",
             },
             {
               text: "Fantastic user experience! The support team was always there to help, and I felt confident in planning my entire trip.",
-              author: "– honey singh.",
+              author: "– Dheeraj Yadav.",
             },
           ].map((testimonial, index) => (
             <div

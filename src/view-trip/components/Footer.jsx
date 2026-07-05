@@ -14,11 +14,11 @@ const Footer = () => {
         logging: true, // Enable logging for debugging
         allowTaint: false, // Prevent images from being tainted
       },
-      jsPDF: { 
-        unit: "in", 
+      jsPDF: {
+        unit: "in",
         format: [11.69, 6.56], // 16:9 aspect ratio
-        orientation: "landscape" // Landscape orientation
-      }
+        orientation: "landscape", // Landscape orientation
+      },
     };
     html2pdf().from(element).set(options).save();
   };
@@ -43,8 +43,10 @@ const Footer = () => {
         >
           Download as PDF
         </button>
-        <p className="text-[#151515]">&copy; 2025 TrippyTrip. All Rights Reserved.</p>
-        <p className="text-[#151515]">Designed & Developed by Disha Singh</p>
+        <p className="text-[#151515]">
+          &copy; 2025 TrippyTrip. All Rights Reserved.
+        </p>
+        <p className="text-[#151515]">Designed & Developed by Aman Dagar</p>
       </div>
     </footer>
   );
