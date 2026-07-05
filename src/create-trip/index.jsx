@@ -7,7 +7,7 @@ import {
 } from "@/constants/options";
 import { chatSession } from "@/service/AIModal";
 import React, { useState } from "react";
-import GooglePlacesAutocomplete from "react-google-places-autocomplete";
+import Select from "react-select";
 import {
   Dialog,
   DialogContent,
@@ -19,16 +19,55 @@ import { useGoogleLogin } from "@react-oauth/google";
 import axios from "axios";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/service/firebaseConfig";
-import { useNavigate} from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 function CreateTrip() {
   const [place, setPlace] = useState();
+  const [options, setOptions] = useState([]);
+  const [loadingPlaces, setLoadingPlaces] = useState(false);
   const [formData, setFormData] = useState({});
   const [selectedBudget, setSelectedBudget] = useState(null);
   const [selectedTraveler, setSelectedTraveler] = useState(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+
+  const GEOAPIFY_API_KEY = import.meta.env.VITE_GEOAPIFY_API_KEY;
+
+  const fetchPlaces = async (inputValue) => {
+    if (!inputValue || inputValue.length < 2) {
+      setOptions([]);
+      return;
+    }
+
+    setLoadingPlaces(true);
+
+    try {
+      const response = await axios.get(
+        "https://api.geoapify.com/v1/geocode/autocomplete",
+        {
+          params: {
+            text: inputValue,
+            apiKey: import.meta.env.VITE_GEOAPIFY_API_KEY,
+            limit: 5,
+          },
+        },
+      );
+
+      const places = response.data.features.map((item) => ({
+        label: item.properties.formatted,
+        value: item.properties.formatted,
+        latitude: item.properties.lat,
+        longitude: item.properties.lon,
+      }));
+
+      setOptions(places);
+    } catch (error) {
+      console.error("Geoapify Error:", error);
+    }
+
+    setLoadingPlaces(false);
+  };
 
   // Handle changes in form inputs
   const handleInputChange = (name, value) => {
@@ -59,7 +98,7 @@ function CreateTrip() {
             Authorization: `Bearer ${accessToken}`,
             Accept: "application/json",
           },
-        }
+        },
       );
       console.log("User Profile:", response.data);
       localStorage.setItem("user", JSON.stringify(response.data));
@@ -87,7 +126,7 @@ function CreateTrip() {
       setLoading(true); // Show loading text
       const FINAL_PROMPT = AI_PROMPT.replace(
         "{location}",
-        place?.label || "No location selected"
+        place?.label || "No location selected",
       )
         .replace("{totalDays}", formData?.noOfDays)
         .replace("{traveler}", formData?.traveler || "Not specified")
@@ -113,8 +152,7 @@ function CreateTrip() {
       id: docId,
     });
     setLoading(false);
-    navigate("/view-trip/"+docId); // Redirect to trip details page
-
+    navigate("/view-trip/" + docId); // Redirect to trip details page
   };
 
   return (
@@ -135,14 +173,26 @@ function CreateTrip() {
             <h2 className="text-xl font-medium text-center">
               Where would you like to go?
             </h2>
-            <GooglePlacesAutocomplete
-              apiKey="AIzaSyAI-O5CEIw3Ytzh-K7ZJHVBXc-Q5vUkllE"
-              selectProps={{
-                value: place,
-                onChange: (v) => {
-                  setPlace(v);
-                  handleInputChange("location", v);
-                },
+            <Select
+              options={options}
+              value={place}
+              isLoading={loadingPlaces}
+              placeholder="Search destination..."
+              filterOption={null}
+              onInputChange={(inputValue, { action }) => {
+                if (action === "input-change") {
+                  fetchPlaces(inputValue);
+                }
+              }}
+              onChange={(selected) => {
+                setPlace(selected);
+
+                handleInputChange("location", {
+                  label: selected.label,
+                  value: selected.value,
+                  latitude: selected.latitude,
+                  longitude: selected.longitude,
+                });
               }}
             />
           </div>

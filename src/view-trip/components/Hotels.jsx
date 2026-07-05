@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 
 function Hotels({ trip }) {
   const [hotelImages, setHotelImages] = useState({});
-  const apiKey = "AIzaSyAI-O5CEIw3Ytzh-K7ZJHVBXc-Q5vUkllE"; // Replace with your Google Places API key
 
   const fetchHotelImage = async (hotelName) => {
-    const unsplashApiKey = "36Uwobr-YikbhQOMHAexJDC-MRGuhDC_p1CxTVsEXbM"; 
+    const unsplashApiKey = import.meta.env.VITE_UNSPLASH_ACCESS_KEY;
     const url = `https://api.unsplash.com/search/photos?query=${hotelName}&client_id=${unsplashApiKey}`;
 
     try {
@@ -22,7 +21,7 @@ function Hotels({ trip }) {
       } else {
         setHotelImages((prev) => ({
           ...prev,
-          [hotelName]: '/path/to/placeholder.jpg', // Placeholder image
+          [hotelName]: "/path/to/placeholder.jpg", // Placeholder image
         }));
       }
     } catch (error) {
@@ -41,7 +40,9 @@ function Hotels({ trip }) {
 
   return (
     <div>
-      <h2 className="font-bold text-2xl mt-5 text-[#151515]">Hotel Recommendations</h2>
+      <h2 className="font-bold text-2xl mt-5 text-[#151515]">
+        Hotel Recommendations
+      </h2>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mt-5">
         {/* Loop through the hotels data */}
         {trip?.tripData?.hotels?.map((item, index) => (
@@ -54,28 +55,40 @@ function Hotels({ trip }) {
           >
             {/* Hotel Image */}
             <img
-              src={hotelImages[item.hotelName] || item.hotelImageUrl || '/path/to/placeholder.jpg'}
+              src={
+                hotelImages[item.hotelName] ||
+                item.hotelImageUrl ||
+                "/path/to/placeholder.jpg"
+              }
               alt={item.hotelName}
               className="w-full h-48 object-cover rounded-t-lg transition duration-300 ease-in-out"
             />
 
             <div className="p-4">
               {/* Hotel Name */}
-              <h3 className="font-semibold text-lg text-[#A91D3A]">{item.hotelName}</h3>
+              <h3 className="font-semibold text-lg text-[#A91D3A]">
+                {item.hotelName}
+              </h3>
 
               {/* Rating */}
               <div className="flex items-center mt-2">
-                <span className="text-yellow-500 text-sm">⭐ {item.rating}</span>
+                <span className="text-yellow-500 text-sm">
+                  ⭐ {item.rating}
+                </span>
               </div>
 
               {/* Description */}
               <p className="text-sm text-[#4A4A4A] mt-2">{item.description}</p>
 
               {/* Price */}
-              <p className="mt-3 font-bold text-[#A91D3A] text-lg">{item.price}</p>
+              <p className="mt-3 font-bold text-[#A91D3A] text-lg">
+                {item.price}
+              </p>
 
               {/* Address (Location) */}
-              <p className="text-base text-[#4A4A4A] mt-2">{item.hotelAddress}</p>
+              <p className="text-base text-[#4A4A4A] mt-2">
+                {item.hotelAddress}
+              </p>
             </div>
           </a>
         ))}
@@ -85,5 +98,3 @@ function Hotels({ trip }) {
 }
 
 export default Hotels;
-
-
