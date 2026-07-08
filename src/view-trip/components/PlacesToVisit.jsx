@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 
 function PlacesToVisit({ trip }) {
   const [placeImages, setPlaceImages] = useState({});
-  const UNSPLASH_API_KEY = "36Uwobr-YikbhQOMHAexJDC-MRGuhDC_p1CxTVsEXbM"; // Replace with your Unsplash Access Key
+  const UNSPLASH_API_KEY = import.meta.env.VITE_UNSPLASH_ACCESS_KEY; // Replace with your Unsplash Access Key
   const itinerary = trip.tripData?.itinerary;
 
   // Fetch Unsplash images for all places in the itinerary
@@ -13,7 +13,7 @@ function PlacesToVisit({ trip }) {
       const fetchPromises = places.map(async (place) => {
         if (!place.placeName || placeImages[place.placeName]) return; // Skip if already fetched
         const url = `https://api.unsplash.com/search/photos?query=${encodeURIComponent(
-          place.placeName
+          place.placeName,
         )}&client_id=${UNSPLASH_API_KEY}&orientation=landscape`;
 
         try {
@@ -22,7 +22,10 @@ function PlacesToVisit({ trip }) {
           if (data.results && data.results.length > 0) {
             const imageUrl =
               data.results[0]?.urls?.regular || "https://placehold.co/600x400";
-            setPlaceImages((prev) => ({ ...prev, [place.placeName]: imageUrl }));
+            setPlaceImages((prev) => ({
+              ...prev,
+              [place.placeName]: imageUrl,
+            }));
           }
         } catch (error) {
           console.error("Error fetching image for:", place.placeName, error);
@@ -47,13 +50,17 @@ function PlacesToVisit({ trip }) {
 
   return (
     <div>
-      <h2 className="font-bold text-2xl mt-5 text-[#151515]">Places to Visit</h2>
+      <h2 className="font-bold text-2xl mt-5 text-[#151515]">
+        Places to Visit
+      </h2>
       <div className="mt-6">
         {/* Loop through the itinerary days */}
         {Object.keys(itinerary).map((day, dayIndex) => (
           <div key={dayIndex} className="mb-12">
             {/* Day Title */}
-            <h3 className="font-semibold text-xl text-[#A91D3A] mb-4">Day {dayIndex + 1}</h3>
+            <h3 className="font-semibold text-xl text-[#A91D3A] mb-4">
+              Day {dayIndex + 1}
+            </h3>
 
             {/* Loop through the places for each day */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -66,26 +73,52 @@ function PlacesToVisit({ trip }) {
                   {/* Place Image */}
                   <div className="relative">
                     <img
-                      src={placeImages[item.placeName] || "https://placehold.co/600x400"}
+                      src={
+                        placeImages[item.placeName] ||
+                        "https://placehold.co/600x400"
+                      }
                       alt={item.placeName}
                       className="w-full h-48 object-cover rounded-t-lg transition duration-300 ease-in-out"
                       style={{ objectFit: "cover", filter: "brightness(0.8)" }}
                     />
                     <div className="absolute bottom-0 left-0 w-full bg-black bg-opacity-50 text-white text-center py-2">
-                      <h4 className="font-semibold text-lg">{item.placeName}</h4>
+                      <h4 className="font-semibold text-lg">
+                        {item.placeName}
+                      </h4>
                     </div>
                   </div>
                   <div className="p-4">
                     {/* Rating */}
                     <div className="flex items-center mt-2">
-                      <span className="text-yellow-500 text-sm">⭐ {item.rating}</span>
+                      <span className="text-yellow-500 text-sm">
+                        ⭐ {item.rating}
+                      </span>
                     </div>
 
                     {/* Place Details */}
-                    <p className="text-sm text-[#4A4A4A] mt-2">{item.placeDetails}</p>
+                    <p className="text-sm text-[#4A4A4A] mt-2">
+                      {item.placeDetails}
+                    </p>
 
                     {/* Ticket Pricing */}
-                    <p className="mt-3 text-sm text-[#A91D3A]">{item.ticketPricing}</p>
+                    <div className="mt-3 text-sm text-[#A91D3A]">
+                      <strong>Ticket Pricing:</strong>
+
+                      {typeof item.ticketPricing === "object" &&
+                      item.ticketPricing !== null ? (
+                        <ul className="ml-4 list-disc">
+                          {Object.entries(item.ticketPricing).map(
+                            ([mode, price]) => (
+                              <li key={mode}>
+                                <strong>{mode}:</strong> {price}
+                              </li>
+                            ),
+                          )}
+                        </ul>
+                      ) : (
+                        <p>{item.ticketPricing}</p>
+                      )}
+                    </div>
 
                     {/* Time */}
                     <p className="text-base text-[#4A4A4A] mt-2">
@@ -103,4 +136,3 @@ function PlacesToVisit({ trip }) {
 }
 
 export default PlacesToVisit;
-
