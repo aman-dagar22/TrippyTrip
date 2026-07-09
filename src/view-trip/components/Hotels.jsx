@@ -4,26 +4,16 @@ function Hotels({ trip }) {
   const [hotelImages, setHotelImages] = useState({});
 
   const fetchHotelImage = async (hotelName) => {
-    const unsplashApiKey = import.meta.env.VITE_UNSPLASH_ACCESS_KEY;
-    const url = `https://api.unsplash.com/search/photos?query=${hotelName}&client_id=${unsplashApiKey}`;
-
     try {
-      const response = await fetch(url);
+      const response = await fetch(
+        `/api/place-image?query=${encodeURIComponent(hotelName)}`,
+      );
       const data = await response.json();
 
-      // Check if we got images in the response
-      if (data.results.length > 0) {
-        const imageUrl = data.results[0].urls.small;
-        setHotelImages((prev) => ({
-          ...prev,
-          [hotelName]: imageUrl,
-        }));
-      } else {
-        setHotelImages((prev) => ({
-          ...prev,
-          [hotelName]: "/path/to/placeholder.jpg", // Placeholder image
-        }));
-      }
+      setHotelImages((prev) => ({
+        ...prev,
+        [hotelName]: data.imageUrl || "/path/to/placeholder.jpg",
+      }));
     } catch (error) {
       console.error("Error fetching hotel image:", error);
     }

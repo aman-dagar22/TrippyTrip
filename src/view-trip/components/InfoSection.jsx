@@ -8,8 +8,7 @@ function InfoSection({ trip }) {
 
   useEffect(() => {
     const fetchImage = async () => {
-      const apiKey = "36Uwobr-YikbhQOMHAexJDC-MRGuhDC_p1CxTVsEXbM"; // Replace with your Unsplash Access Key
-      const location = trip?.userSelection?.location?.label;
+      const location = trip?.userSelection?.location;
 
       if (!location) {
         setError("No location available to fetch an image.");
@@ -18,7 +17,7 @@ function InfoSection({ trip }) {
 
       try {
         const response = await fetch(
-          `https://api.unsplash.com/search/photos?query=${encodeURIComponent(location)}&client_id=${apiKey}&orientation=landscape`
+          `/api/place-image?query=${encodeURIComponent(location)}&orientation=landscape`,
         );
 
         if (!response.ok) {
@@ -26,8 +25,8 @@ function InfoSection({ trip }) {
         }
 
         const data = await response.json();
-        if (data.results && data.results.length > 0) {
-          setImageUrl(data.results[0].urls.regular); // Use the first result
+        if (data.imageUrl) {
+          setImageUrl(data.imageUrl);
         } else {
           setError("No images found for the given location.");
         }
@@ -54,7 +53,7 @@ function InfoSection({ trip }) {
           {/* Overlay Text */}
           <div className="absolute inset-0 flex items-center justify-center bg-black bg-opacity-40">
             <h2 className="text-white text-4xl md:text-6xl font-bold text-center">
-              {trip?.userSelection?.location?.label || "Unknown Location"}
+              {trip?.userSelection?.location || "Unknown Location"}
             </h2>
           </div>
         </div>
@@ -74,12 +73,10 @@ function InfoSection({ trip }) {
               {trip.userSelection?.traveler || "N/A"}
             </h2>
           </div>
-          </div>
         </div>
       </div>
+    </div>
   );
 }
 
 export default InfoSection;
-
-

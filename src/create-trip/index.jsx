@@ -1,24 +1,16 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  AI_PROMPT,
-  SelectBudgetOptions,
-  SelectTravelLists,
-} from "@/constants/options";
-import { chatSession } from "@/service/AIModal";
-import React, { useState } from "react";
+import { SelectBudgetOptions, SelectTravelLists } from "@/constants/options";
+import React, { useEffect, useState, useRef } from "react";
 import Select from "react-select";
+
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
 } from "@/components/ui/dialog";
-import { FaGoogle } from "react-icons/fa";
-import { useGoogleLogin } from "@react-oauth/google";
-import axios from "axios";
-import { doc, setDoc } from "firebase/firestore";
-import { db } from "@/service/firebaseConfig";
+import { GoogleLogin } from "@react-oauth/google";
 import { useNavigate } from "react-router-dom";
 
 function CreateTrip() {
@@ -30,9 +22,19 @@ function CreateTrip() {
   const [selectedTraveler, setSelectedTraveler] = useState(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [user, setUser] = useState(null);
   const navigate = useNavigate();
 
-  const GEOAPIFY_API_KEY = import.meta.env.VITE_GEOAPIFY_API_KEY;
+  // Ask the server who (if anyone) the current session cookie belongs to.
+  // We no longer trust localStorage as the source of truth for "logged in".
+  useEffect(() => {
+    fetch("/api/auth/me", { credentials: "include" })
+      .then((res) => res.json())
+      .then((data) => setUser(data.user))
+      .catch(() => setUser(null));
+  }, []);
+
+  const debounceRef = useRef(null);
 
   const fetchPlaces = async (inputValue) => {
     if (!inputValue || inputValue.length < 2) {
@@ -43,18 +45,12 @@ function CreateTrip() {
     setLoadingPlaces(true);
 
     try {
-      const response = await axios.get(
-        "https://api.geoapify.com/v1/geocode/autocomplete",
-        {
-          params: {
-            text: inputValue,
-            apiKey: import.meta.env.VITE_GEOAPIFY_API_KEY,
-            limit: 5,
-          },
-        },
+      const response = await fetch(
+        `/api/places-autocomplete?text=${encodeURIComponent(inputValue)}`,
       );
+      const data = await response.json();
 
-      const places = response.data.features.map((item) => ({
+      const places = (data.features || []).map((item) => ({
         label: item.properties.formatted,
         value: item.properties.formatted,
         latitude: item.properties.lat,
@@ -63,7 +59,7 @@ function CreateTrip() {
 
       setOptions(places);
     } catch (error) {
-      console.error("Geoapify Error:", error);
+      console.error("Places autocomplete error:", error);
     }
 
     setLoadingPlaces(false);
@@ -77,41 +73,33 @@ function CreateTrip() {
     }));
   };
 
-  // Google Login configuration
-  const login = useGoogleLogin({
-    onSuccess: (codeResp) => GetUserProfile(codeResp),
-    onError: (error) => console.error("Login Error:", error),
-  });
-
-  const GetUserProfile = async (tokenInfo) => {
-    const accessToken = tokenInfo?.access_token;
-    if (!accessToken) {
-      console.error("Access token is missing or undefined.");
-      return;
-    }
-
+  // Google Login: we get an ID token (a signed JWT) from Google Identity
+  // Services and hand it to our own backend, which verifies it with Google
+  // server-side and sets an httpOnly session cookie. The client never
+  // manages the "logged in" state itself anymore.
+  const handleGoogleSuccess = async (credentialResponse) => {
     try {
-      const response = await axios.get(
-        `https://www.googleapis.com/oauth2/v1/userinfo?access_token=${accessToken}`,
-        {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            Accept: "application/json",
-          },
-        },
-      );
-      console.log("User Profile:", response.data);
-      localStorage.setItem("user", JSON.stringify(response.data));
-      setOpenDialog(false); // Close dialog after successful login
-      OnGenerateTrip(); // Proceed to generate trip
+      const res = await fetch("/api/auth/google", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ credential: credentialResponse.credential }),
+      });
+      if (!res.ok) throw new Error("Login failed");
+      const data = await res.json();
+      setUser(data.user);
+      setOpenDialog(false);
+      OnGenerateTrip();
     } catch (error) {
-      console.error("Error fetching user profile:", error);
+      console.error("Login Error:", error);
     }
   };
 
-  // Generate trip logic
+  // Generate trip logic — all the actual work (calling Gemini, validating
+  // days, writing to Firestore) now happens server-side in
+  // /api/generate-trip, which is the only place that holds the Gemini API
+  // key and the only place that can write to the AITrips collection.
   const OnGenerateTrip = async () => {
-    const user = localStorage.getItem("user");
     if (!user) {
       setOpenDialog(true); // Show login dialog if user is not logged in
       return;
@@ -122,37 +110,39 @@ function CreateTrip() {
       return;
     }
 
-    if (formData?.noOfDays <= 5) {
-      setLoading(true); // Show loading text
-      const FINAL_PROMPT = AI_PROMPT.replace(
-        "{location}",
-        place?.label || "No location selected",
-      )
-        .replace("{totalDays}", formData?.noOfDays)
-        .replace("{traveler}", formData?.traveler || "Not specified")
-        .replace("{budget}", formData?.budget || "Not specified");
-
-      const result = await chatSession.sendMessage(FINAL_PROMPT);
-      console.log("--", result?.response?.text());
-      setLoading(false); // Hide loading text
-      SaveAiTrip(result?.response?.text()); // Save AI generated trip to Firestore
-    } else {
+    if (formData?.noOfDays > 5) {
       alert("Trip cannot be generated for more than 5 days.");
+      return;
     }
-  };
 
-  const SaveAiTrip = async (TripData) => {
     setLoading(true);
-    const user = JSON.parse(localStorage.getItem("user"));
-    const docId = Date.now().toString();
-    await setDoc(doc(db, "AITrips", docId), {
-      userSelection: formData,
-      tripData: JSON.parse(TripData),
-      userEmail: user?.email,
-      id: docId,
-    });
-    setLoading(false);
-    navigate("/view-trip/" + docId); // Redirect to trip details page
+    try {
+      const response = await fetch("/api/generate-trip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include", // send the session cookie
+        body: JSON.stringify({
+          location: place?.label,
+          noOfDays: formData.noOfDays,
+          traveler: formData.traveler,
+          budget: formData.budget,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        alert(data.error || "Something went wrong generating your trip.");
+        return;
+      }
+
+      navigate("/view-trip/" + data.tripId);
+    } catch (error) {
+      console.error("Error generating trip:", error);
+      alert("Something went wrong generating your trip.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -181,7 +171,11 @@ function CreateTrip() {
               filterOption={null}
               onInputChange={(inputValue, { action }) => {
                 if (action === "input-change") {
-                  fetchPlaces(inputValue);
+                  clearTimeout(debounceRef.current);
+                  debounceRef.current = setTimeout(
+                    () => fetchPlaces(inputValue),
+                    150,
+                  );
                 }
               }}
               onChange={(selected) => {
@@ -289,14 +283,10 @@ function CreateTrip() {
             </DialogHeader>
 
             <div className="flex justify-center mt-6">
-              <Button
-                variant="outline"
-                className="text-white bg-[#A91D3A] hover:bg-[#C73659] focus:ring-2 focus:ring-[#C73659]"
-                onClick={() => login()}
-              >
-                <FaGoogle className="mr-2" />
-                Sign in with Google
-              </Button>
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => console.error("Login Error")}
+              />
             </div>
           </DialogContent>
         </Dialog>

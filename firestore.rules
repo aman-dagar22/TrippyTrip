@@ -1,0 +1,28 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /AITrips/{tripId} {
+      // Trips are shareable via a link (matches the original app's UX),
+      // so public read is intentional here, not an oversight.
+      allow read: if true;
+
+      // The client SDK must NEVER be able to write. All writes happen in
+      // /api/generate-trip.js via the Firebase Admin SDK, which runs with
+      // elevated privileges and bypasses these rules entirely -- so this
+      // "false" only blocks the browser, not our backend.
+      allow write: if false;
+    }
+
+    // Rate-limit counters are backend-internal bookkeeping.
+    match /rateLimits/{key} {
+      allow read, write: if false;
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
